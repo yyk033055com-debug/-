@@ -1,0 +1,42 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+dist/
+build/
+
+# Virtual environment
+venv/
+.venv/
+
+# Environment & secrets
+.env
+.env.*
+
+# Local database & runtime artifacts
+test_pilot.db
+*.db-journal
+
+# Test / cache
+.pytest_cache/
+.coverage
+htmlcov/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Uploads & generated assets (optional: keep structure, ignore blobs)
+static/screenshots/
+static/requirements/
+
+# Aider
+.aider*

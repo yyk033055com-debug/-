@@ -1,0 +1,937 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Test Pilot</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: { 50: '#eef2ff', 500: '#6366f1', 600: '#4f46e5', 700: '#4338ca' },
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+  body { font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; }
+  pre, .code-block { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .nav-active { background: rgba(99, 102, 241, 0.15); color: #4f46e5; border-color: #6366f1; }
+  .panel { display: none; }
+  .panel.active { display: block; }
+  .cl-step-active { background: rgba(99, 102, 241, 0.15); color: #4338ca; font-weight: 600; }
+  .cl-step-done { background: #ecfdf5; color: #047857; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+
+  <!-- Mobile header -->
+  <header class="lg:hidden sticky top-0 z-30 bg-white border-b border-slate-200 px-4 py-3 flex items-center justify-between">
+    <div class="flex items-center gap-2">
+      <span class="w-8 h-8 rounded-lg bg-brand-600 text-white flex items-center justify-center text-sm font-bold">AI</span>
+      <span class="font-semibold text-slate-900">Test Pilot</span>
+    </div>
+    <button id="menuToggle" type="button" class="p-2 rounded-lg hover:bg-slate-100" aria-label="打开菜单">
+      <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
+    </button>
+  </header>
+
+  <div id="sidebarOverlay" class="fixed inset-0 bg-black/40 z-30 lg:hidden hidden"></div>
+
+  <div class="flex min-h-screen lg:min-h-0">
+    <!-- Sidebar -->
+    <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-40 h-full w-64 -translate-x-full lg:translate-x-0 transition-transform bg-white border-r border-slate-200 flex flex-col">
+      <div class="hidden lg:flex items-center gap-2 px-5 py-5 border-b border-slate-100">
+        <span class="w-9 h-9 rounded-xl bg-brand-600 text-white flex items-center justify-center font-bold">AI</span>
+        <div>
+          <p class="font-semibold text-slate-900 leading-tight">AI Test Pilot</p>
+          <p class="text-xs text-slate-500">智能自动化测试</p>
+        </div>
+      </div>
+      <nav class="flex-1 p-3 space-y-1 overflow-y-auto">
+        <button data-panel="api" class="nav-btn nav-active w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium border border-transparent hover:bg-slate-50 flex items-center gap-2">
+          <span>🔌</span> 接口测试
+        </button>
+        <button data-panel="ui" class="nav-btn w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium border border-transparent text-slate-600 hover:bg-slate-50 flex items-center gap-2">
+          <span>🖥️</span> UI 测试
+        </button>
+        <button data-panel="bugs" class="nav-btn w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium border border-transparent text-slate-600 hover:bg-slate-50 flex items-center gap-2">
+          <span>🐛</span> Bug 管理
+        </button>
+        <button data-panel="case-library" class="nav-btn w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium border border-transparent text-slate-600 hover:bg-slate-50 flex items-center gap-2">
+          <span>📚</span> 用例库
+        </button>
+        <button data-panel="performance" class="nav-btn w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium border border-transparent text-slate-600 hover:bg-slate-50 flex items-center gap-2">
+          <span>⚡</span> 性能测试
+          <span class="ml-auto text-[10px] uppercase tracking-wide bg-amber-100 text-amber-700 px-1.5 py-0.5 rounded">预留</span>
+        </button>
+      </nav>
+      <p class="px-4 py-3 text-xs text-slate-400 border-t border-slate-100">Powered by DeepSeek</p>
+    </aside>
+
+    <!-- Main -->
+    <main class="flex-1 min-w-0 p-4 lg:p-8 max-w-6xl mx-auto w-full">
+
+      <!-- API Test -->
+      <section id="panel-api" class="panel active space-y-5">
+        <header>
+          <h1 class="text-2xl font-bold text-slate-900">接口测试</h1>
+          <p class="text-slate-500 text-sm mt-1">用自然语言描述接口场景，AI 生成 Pytest 脚本并执行。</p>
+        </header>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 lg:p-5 space-y-3">
+          <label class="block text-sm font-medium text-slate-700">测试需求</label>
+          <textarea id="apiInput" rows="4" placeholder="例如：测试 GET https://httpbin.org/get 返回状态码为 200"
+            class="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none resize-y"></textarea>
+          <div class="flex flex-wrap gap-2">
+            <button id="apiGenerateBtn" type="button"
+              class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium transition disabled:opacity-50">
+              <span id="apiGenerateSpinner" class="hidden w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
+              生成脚本
+            </button>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="flex items-center justify-between px-4 py-3 border-b border-slate-100 bg-slate-50/80">
+            <span class="text-sm font-medium text-slate-700">生成的代码</span>
+            <button id="apiExecuteBtn" type="button"
+              class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium disabled:opacity-50 inline-flex items-center gap-2">
+              <span id="apiExecuteSpinner" class="hidden w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
+              执行
+            </button>
+          </div>
+          <pre id="apiCode" contenteditable="true" spellcheck="false"
+            class="code-block p-4 text-xs sm:text-sm leading-relaxed overflow-x-auto min-h-[200px] max-h-[420px] overflow-y-auto bg-slate-900 text-slate-100 outline-none focus:ring-2 focus:ring-inset focus:ring-brand-500"
+          ># 点击「生成脚本」后代码将显示在这里，可直接编辑</pre>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="flex items-center justify-between px-4 py-3 border-b border-slate-100">
+            <span class="text-sm font-medium text-slate-700">执行结果</span>
+            <span id="apiStatus" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-500">未执行</span>
+          </div>
+          <pre id="apiLog" class="p-4 text-xs sm:text-sm leading-relaxed overflow-x-auto min-h-[120px] max-h-[320px] overflow-y-auto bg-slate-50 text-slate-700 whitespace-pre-wrap">等待执行…</pre>
+        </div>
+      </section>
+
+      <!-- UI Test -->
+      <section id="panel-ui" class="panel space-y-5">
+        <header>
+          <h1 class="text-2xl font-bold text-slate-900">UI 测试</h1>
+          <p class="text-slate-500 text-sm mt-1">生成 Playwright 脚本，执行并查看截图。</p>
+        </header>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 lg:p-5 space-y-3">
+          <label class="block text-sm font-medium text-slate-700">测试需求</label>
+          <textarea id="uiInput" rows="4" placeholder="例如：打开 https://example.com 并验证标题包含 Example"
+            class="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm focus:ring-2 focus:ring-brand-500 outline-none resize-y"></textarea>
+          <button id="uiGenerateBtn" type="button"
+            class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium disabled:opacity-50">
+            <span id="uiGenerateSpinner" class="hidden w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
+            生成脚本
+          </button>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="flex items-center justify-between px-4 py-3 border-b border-slate-100 bg-slate-50/80">
+            <span class="text-sm font-medium">Playwright 代码</span>
+            <button id="uiExecuteBtn" type="button"
+              class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium disabled:opacity-50 inline-flex items-center gap-2">
+              <span id="uiExecuteSpinner" class="hidden w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
+              执行
+            </button>
+          </div>
+          <pre id="uiCode" contenteditable="true" spellcheck="false"
+            class="code-block p-4 text-xs sm:text-sm min-h-[200px] max-h-[360px] overflow-auto bg-slate-900 text-slate-100 outline-none"># 生成后显示 Playwright 脚本</pre>
+        </div>
+
+        <div class="grid lg:grid-cols-2 gap-4">
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="px-4 py-3 border-b border-slate-100 flex justify-between items-center">
+              <span class="text-sm font-medium">执行日志</span>
+              <span id="uiStatus" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-500">未执行</span>
+            </div>
+            <pre id="uiLog" class="p-4 text-xs sm:text-sm min-h-[120px] max-h-[240px] overflow-auto bg-slate-50 whitespace-pre-wrap">等待执行…</pre>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <p class="px-4 py-3 border-b border-slate-100 text-sm font-medium">失败截图</p>
+            <div id="uiScreenshotWrap" class="p-4 flex items-center justify-center min-h-[160px] bg-slate-50 text-slate-400 text-sm">
+              暂无截图
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Bugs -->
+      <section id="panel-bugs" class="panel space-y-5">
+        <header class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h1 class="text-2xl font-bold text-slate-900">Bug 管理</h1>
+            <p class="text-slate-500 text-sm mt-1">查看与创建缺陷记录。</p>
+          </div>
+          <button id="bugRefreshBtn" type="button"
+            class="px-3 py-2 rounded-lg border border-slate-200 text-sm hover:bg-white bg-slate-50">刷新列表</button>
+        </header>
+
+        <form id="bugForm" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 lg:p-5 grid sm:grid-cols-2 gap-3">
+          <input id="bugTitle" required placeholder="标题 *"
+            class="sm:col-span-2 rounded-xl border border-slate-200 px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 outline-none" />
+          <textarea id="bugDesc" rows="2" placeholder="描述"
+            class="sm:col-span-2 rounded-xl border border-slate-200 px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 outline-none resize-y"></textarea>
+          <select id="bugSeverity" class="rounded-xl border border-slate-200 px-3 py-2 text-sm">
+            <option value="low">Low</option>
+            <option value="medium" selected>Medium</option>
+            <option value="high">High</option>
+          </select>
+          <button type="submit" class="rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium py-2">创建 Bug</button>
+        </form>
+
+        <div id="bugList" class="space-y-2">
+          <p class="text-sm text-slate-400 text-center py-8">加载中…</p>
+        </div>
+      </section>
+
+      <!-- Case Library：上需求 / 下用例 -->
+      <section id="panel-case-library" class="panel space-y-4 max-w-5xl">
+        <header>
+          <h1 class="text-2xl font-bold text-slate-900">用例库</h1>
+          <p class="text-slate-500 text-sm mt-1">自上而下：先处理需求文档，再在下方查看与执行测试用例。</p>
+        </header>
+
+        <ol id="clSteps" class="flex flex-wrap gap-2 text-xs">
+          <li class="cl-step px-3 py-1.5 rounded-full bg-slate-100 text-slate-500" data-step="1">① 上传</li>
+          <li class="cl-step px-3 py-1.5 rounded-full bg-slate-100 text-slate-500" data-step="2">② AI 解析</li>
+          <li class="cl-step px-3 py-1.5 rounded-full bg-slate-100 text-slate-500" data-step="3">③ 确认</li>
+          <li class="cl-step px-3 py-1.5 rounded-full bg-slate-100 text-slate-500" data-step="4">④ 生成用例</li>
+          <li class="cl-step px-3 py-1.5 rounded-full bg-slate-100 text-slate-500" data-step="5">⑤ 执行</li>
+        </ol>
+
+        
+        <div class="bg-white rounded-2xl border-2 border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+            <h2 class="text-sm font-bold text-slate-800">需求文档部分</h2>
+            <span class="text-[11px] text-slate-400">.md / .docx / .pdf / .xlsx · ≤10MB</span>
+          </div>
+          <div class="p-4 lg:p-5 space-y-4">
+            <p id="reqFileHint" class="hidden text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+              已选择文件，请点击「上传」——仅选文件不会提交到服务器。
+            </p>
+            
+            
+            <div class="flex flex-wrap gap-2 items-center">
+              <input id="reqFile" type="file" accept=".md,.docx,.pdf,.xlsx"
+                class="flex-1 min-w-[12rem] text-sm file:mr-2 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-brand-50 file:text-brand-700" />
+              <button id="reqUploadBtn" type="button"
+                class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium disabled:opacity-50">
+                <span id="reqUploadSpinner" class="hidden w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
+                上传
+              </button>
+              <button id="reqRefreshBtn" type="button"
+                class="px-4 py-2 rounded-xl border border-slate-200 text-sm hover:bg-slate-50">刷新列表</button>
+            </div>
+            <div>
+              <p class="text-xs text-slate-500 mb-2">文档列表（点击选中）</p>
+              <div id="reqList" class="flex flex-wrap gap-2 min-h-[3rem] p-2 rounded-xl border border-dashed border-slate-200 bg-slate-50/50">
+                <span class="text-slate-400 text-sm py-2 px-1">暂无文档，请先上传</span>
+              </div>
+            </div>
+            <div id="reqDetail" class="rounded-xl border border-slate-100 bg-slate-50/80 p-4 space-y-3">
+              <p id="reqStatusHint" class="text-sm text-slate-700 leading-relaxed">请上传需求文档，并在列表中选中一条记录。</p>
+              <div class="flex flex-wrap gap-x-6 gap-y-1 text-xs text-slate-600">
+                <span>当前：<strong id="reqDetailTitle" class="text-slate-900">未选择</strong></span>
+                <span class="flex items-center gap-2">状态
+                  <span id="reqDetailStatus" class="px-2 py-0.5 rounded-full bg-white border border-slate-200">—</span>
+                  <span id="reqDetailSpinner" class="hidden w-3.5 h-3.5 border-2 border-brand-200 border-t-brand-600 rounded-full animate-spin"></span>
+                </span>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button id="reqParseBtn" type="button" disabled class="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium disabled:opacity-40 disabled:cursor-not-allowed">AI 解析</button>
+                <button id="reqConfirmBtn" type="button" disabled class="px-4 py-2 rounded-lg bg-white border border-slate-300 text-sm disabled:opacity-40 disabled:cursor-not-allowed">确认解析</button>
+                <button id="reqGenCasesBtn" type="button" disabled class="px-4 py-2 rounded-lg bg-emerald-600 text-white text-sm font-medium disabled:opacity-40 disabled:cursor-not-allowed">生成用例</button>
+                <button id="reqCoverageBtn" type="button" disabled class="px-4 py-2 rounded-lg bg-white border border-slate-300 text-sm disabled:opacity-40 disabled:cursor-not-allowed">覆盖度</button>
+              </div>
+              <pre id="reqCoverageOut" class="hidden text-xs bg-white border p-3 rounded-lg max-h-20 overflow-auto"></pre>
+            
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border-2 border-slate-200 shadow-sm overflow-hidden min-h-[320px]">
+          <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-sm font-bold text-slate-800">测试用例部分</h2>
+            <div class="flex items-center gap-2 text-xs">
+              <span id="tcCountBadge" class="px-2 py-0.5 rounded-full bg-brand-100 text-brand-800 font-medium">0 条用例</span>
+              <button id="tcRefreshBtn" type="button" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50">刷新</button>
+            </div>
+          </div>
+          <div class="grid lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-slate-200 min-h-[300px]">
+            <div class="lg:col-span-4 p-3 flex flex-col max-h-[460px]">
+              <p class="text-xs text-slate-500 mb-2">用例列表</p>
+              <div id="tcList" class="flex-1 space-y-1.5 overflow-y-auto text-sm">
+                <p class="text-slate-400 text-center py-8">请先在上方生成用例</p>
+              </div>
+            </div>
+            
+            <div class="lg:col-span-8 p-4 overflow-y-auto max-h-[460px]">
+              <div id="tcDetailEmpty" class="text-center py-16 text-slate-400 text-sm">
+                <p>← 从左侧选择一条用例</p>
+                <p class="text-xs mt-1">可生成脚本、执行并查看结果</p>
+              </div>
+              
+              <div id="tcDetail" class="hidden space-y-4">
+                <div>
+                  <h3 id="tcDetailTitle" class="text-base font-semibold text-slate-900">—</h3>
+                  <p id="tcDetailMeta" class="text-xs text-slate-500 mt-1">—</p>
+                </div>
+                <div class="rounded-lg bg-slate-50 border p-3">
+                  <p class="text-[11px] text-slate-400 mb-1">自动化描述</p>
+                  <p id="tcDetailNl" class="text-sm text-slate-700">—</p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                  <button id="tcGenScriptBtn" type="button" class="px-4 py-2 rounded-lg bg-brand-600 text-white text-sm font-medium">生成脚本</button>
+                  <button id="tcExecuteBtn" type="button" class="px-4 py-2 rounded-lg bg-emerald-600 text-white text-sm font-medium">执行</button>
+                  <button id="tcReviewBtn" type="button" class="px-4 py-2 rounded-lg border border-slate-200 text-sm bg-white">AI 评审</button>
+                  <button id="tcBugBtn" type="button" class="hidden px-4 py-2 rounded-lg border border-rose-200 text-rose-700 text-sm bg-rose-50">创建 Bug</button>
+                </div>
+                <div id="tcCodeWrap" class="hidden">
+                  <p class="text-xs font-medium text-slate-600 mb-1">生成的脚本</p>
+                  <pre id="tcCode" class="text-xs bg-slate-900 text-slate-100 p-3 rounded-lg max-h-36 overflow-auto"></pre>
+                </div>
+                <div id="tcLogWrap" class="hidden">
+                  <div class="flex items-center gap-2 mb-1">
+                    <span class="text-xs font-medium text-slate-600">执行结果</span>
+                    <span id="tcExecStatus" class="text-xs px-2 py-0.5 rounded-full bg-slate-100">未执行</span>
+                  </div>
+                  <pre id="tcLog" class="text-xs bg-slate-50 border p-3 rounded-lg max-h-40 overflow-auto whitespace-pre-wrap"></pre>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Performance placeholder -->
+      <section id="panel-performance" class="panel">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-8 lg:p-12 text-center max-w-lg mx-auto mt-8">
+          <div class="text-5xl mb-4">⚡</div>
+          <h1 class="text-xl font-bold text-slate-900">性能测试</h1>
+          <p id="perfMessage" class="text-slate-500 mt-2 text-sm">功能开发中…</p>
+          <p class="text-xs text-slate-400 mt-4">未来将支持 AI 生成 JMeter / Locust 脚本与 TPS 分析</p>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-4 right-4 left-4 sm:left-auto z-50 hidden max-w-sm px-4 py-3 rounded-xl shadow-lg text-sm text-white"></div>
+
+  <script>
+  const API = {
+    generate: '/api/generate',
+    execute: '/api/execute',
+    uiGenerate: '/api/ui/generate',
+    uiExecute: '/api/ui/execute',
+    bugs: '/api/bugs',
+    perfPlaceholder: '/api/performance/placeholder',
+    requirements: '/api/requirements',
+    testCases: '/api/test-cases',
+  };
+
+  let selectedReqId = null;
+  let selectedCaseId = null;
+  let lastCaseExec = { log: '', status: '', type: '' };
+
+  const $ = (sel) => document.querySelector(sel);
+  const $$ = (sel) => document.querySelectorAll(sel);
+
+  function toast(msg, type = 'error') {
+    const el = $('#toast');
+    el.textContent = msg;
+    el.className = `fixed bottom-4 right-4 left-4 sm:left-auto z-50 max-w-sm px-4 py-3 rounded-xl shadow-lg text-sm text-white ${
+      type === 'ok' ? 'bg-emerald-600' : 'bg-rose-600'
+    }`;
+    el.classList.remove('hidden');
+    clearTimeout(el._t);
+    el._t = setTimeout(() => el.classList.add('hidden'), 4000);
+  }
+
+  async function apiPost(url, body) {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const detail = data.detail || data.message || res.statusText;
+      throw new Error(typeof detail === 'string' ? detail : JSON.stringify(detail));
+    }
+    return data;
+  }
+
+  async function apiGet(url) {
+    const res = await fetch(url);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.detail || res.statusText);
+    return data;
+  }
+
+  function setStatus(el, status) {
+    const map = {
+      passed: 'bg-emerald-100 text-emerald-700',
+      failed: 'bg-rose-100 text-rose-700',
+      timeout: 'bg-amber-100 text-amber-700',
+      error: 'bg-rose-100 text-rose-700',
+    };
+    el.textContent = status || '未知';
+    el.className = `text-xs font-semibold px-2.5 py-1 rounded-full ${map[status] || 'bg-slate-100 text-slate-500'}`;
+  }
+
+  function setLoading(btn, spinner, loading) {
+    btn.disabled = loading;
+    if (spinner) spinner.classList.toggle('hidden', !loading);
+  }
+
+  function getCode(pre) {
+    return pre.innerText.trim();
+  }
+
+  function stripMarkdownCode(text) {
+    const m = text.match(/```(?:python)?\s*([\s\S]*?)```/);
+    return m ? m[1].trim() : text.trim();
+  }
+
+  // Sidebar
+  const sidebar = $('#sidebar');
+  const overlay = $('#sidebarOverlay');
+  $('#menuToggle')?.addEventListener('click', () => {
+    sidebar.classList.toggle('-translate-x-full');
+    overlay.classList.toggle('hidden');
+  });
+  overlay?.addEventListener('click', () => {
+    sidebar.classList.add('-translate-x-full');
+    overlay.classList.add('hidden');
+  });
+
+  $$('.nav-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const panel = btn.dataset.panel;
+      $$('.nav-btn').forEach((b) => b.classList.toggle('nav-active', b === btn));
+      $$('.panel').forEach((p) => p.classList.toggle('active', p.id === `panel-${panel}`));
+      sidebar.classList.add('-translate-x-full');
+      overlay.classList.add('hidden');
+      if (panel === 'bugs') loadBugs();
+      if (panel === 'case-library') { loadRequirements(); loadTestCases(); }
+      if (panel === 'performance') loadPerfPlaceholder();
+    });
+  });
+
+  // API test
+  $('#apiGenerateBtn').addEventListener('click', async () => {
+    const input = $('#apiInput').value.trim();
+    if (!input) return toast('请输入测试需求');
+    const btn = $('#apiGenerateBtn');
+    const sp = $('#apiGenerateSpinner');
+    setLoading(btn, sp, true);
+    try {
+      const data = await apiPost(API.generate, { input_text: input });
+      $('#apiCode').textContent = stripMarkdownCode(data.code || '');
+      toast('脚本已生成', 'ok');
+    } catch (e) {
+      toast(e.message);
+    } finally {
+      setLoading(btn, sp, false);
+    }
+  });
+
+  $('#apiExecuteBtn').addEventListener('click', async () => {
+    const code = getCode($('#apiCode'));
+    if (!code || code.startsWith('# 点击')) return toast('请先生成或填写代码');
+    const btn = $('#apiExecuteBtn');
+    const sp = $('#apiExecuteSpinner');
+    setLoading(btn, sp, true);
+    $('#apiLog').textContent = '执行中…';
+    try {
+      const data = await apiPost(API.execute, { code });
+      setStatus($('#apiStatus'), data.status);
+      $('#apiLog').textContent = data.log || '(无输出)';
+      toast(data.status === 'passed' ? '测试通过' : '测试未通过', data.status === 'passed' ? 'ok' : 'error');
+    } catch (e) {
+      setStatus($('#apiStatus'), 'error');
+      $('#apiLog').textContent = e.message;
+      toast(e.message);
+    } finally {
+      setLoading(btn, sp, false);
+    }
+  });
+
+  // UI test
+  $('#uiGenerateBtn').addEventListener('click', async () => {
+    const input = $('#uiInput').value.trim();
+    if (!input) return toast('请输入测试需求');
+    const btn = $('#uiGenerateBtn');
+    const sp = $('#uiGenerateSpinner');
+    setLoading(btn, sp, true);
+    try {
+      const data = await apiPost(API.uiGenerate, { input_text: input });
+      $('#uiCode').textContent = stripMarkdownCode(data.code || '');
+      toast('脚本已生成', 'ok');
+    } catch (e) {
+      toast(e.message);
+    } finally {
+      setLoading(btn, sp, false);
+    }
+  });
+
+  $('#uiExecuteBtn').addEventListener('click', async () => {
+    const code = getCode($('#uiCode'));
+    if (!code || code.startsWith('# 生成')) return toast('请先生成或填写代码');
+    const btn = $('#uiExecuteBtn');
+    const sp = $('#uiExecuteSpinner');
+    setLoading(btn, sp, true);
+    $('#uiLog').textContent = '执行中…';
+    try {
+      const data = await apiPost(API.uiExecute, {
+        code,
+        input_text: $('#uiInput').value.trim(),
+      });
+      setStatus($('#uiStatus'), data.status);
+      $('#uiLog').textContent = data.log || '(无输出)';
+      const wrap = $('#uiScreenshotWrap');
+      if (data.screenshot_url) {
+        wrap.innerHTML = `<img src="${data.screenshot_url}" alt="截图" class="max-w-full rounded-lg border border-slate-200 shadow-sm" />`;
+      } else {
+        wrap.innerHTML = '<span class="text-slate-400 text-sm">暂无截图</span>';
+      }
+      toast(data.status === 'passed' ? '测试通过' : '测试结束', data.status === 'passed' ? 'ok' : 'error');
+    } catch (e) {
+      setStatus($('#uiStatus'), 'error');
+      $('#uiLog').textContent = e.message;
+      toast(e.message);
+    } finally {
+      setLoading(btn, sp, false);
+    }
+  });
+
+  // Bugs
+  async function loadBugs() {
+    const list = $('#bugList');
+    list.innerHTML = '<p class="text-sm text-slate-400 text-center py-6">加载中…</p>';
+    try {
+      const bugs = await apiGet(API.bugs);
+      if (!bugs.length) {
+        list.innerHTML = '<p class="text-sm text-slate-400 text-center py-8">暂无 Bug</p>';
+        return;
+      }
+      list.innerHTML = bugs.map((b) => `
+        <article class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+          <div class="flex flex-wrap items-center gap-2 mb-1">
+            <h3 class="font-semibold text-slate-900">${esc(b.title)}</h3>
+            <span class="text-[10px] uppercase px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">${esc(b.severity)}</span>
+            <span class="text-[10px] px-1.5 py-0.5 rounded bg-brand-50 text-brand-700">${esc(b.status)}</span>
+          </div>
+          ${b.description ? `<p class="text-sm text-slate-600 mt-1">${esc(b.description)}</p>` : ''}
+          <p class="text-xs text-slate-400 mt-2">#${b.id} · ${formatDate(b.created_at)}</p>
+        </article>
+      `).join('');
+    } catch (e) {
+      list.innerHTML = `<p class="text-sm text-rose-600 text-center py-6">${esc(e.message)}</p>`;
+    }
+  }
+
+  function esc(s) {
+    const d = document.createElement('div');
+    d.textContent = s ?? '';
+    return d.innerHTML;
+  }
+
+  function formatDate(iso) {
+    try { return new Date(iso).toLocaleString('zh-CN'); } catch { return iso; }
+  }
+
+  $('#bugForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      await apiPost(API.bugs, {
+        title: $('#bugTitle').value.trim(),
+        description: $('#bugDesc').value.trim() || null,
+        severity: $('#bugSeverity').value,
+      });
+      $('#bugForm').reset();
+      toast('Bug 已创建', 'ok');
+      loadBugs();
+    } catch (err) {
+      toast(err.message);
+    }
+  });
+  $('#bugRefreshBtn').addEventListener('click', loadBugs);
+
+  async function loadPerfPlaceholder() {
+    try {
+      const data = await apiGet(API.perfPlaceholder);
+      $('#perfMessage').textContent = data.message || 'Coming soon';
+    } catch {
+      $('#perfMessage').textContent = '功能开发中，敬请期待';
+    }
+  }
+
+  // Case library
+  const parseStatusLabel = {
+    uploaded: '已上传',
+    parsing: '解析中…',
+    pending_review: '待确认',
+    parsed: '已确认',
+    failed: '失败',
+  };
+
+  function setClStep(activeStep) {
+    $$('.cl-step').forEach((el) => {
+      const n = Number(el.dataset.step);
+      el.classList.remove('cl-step-active', 'cl-step-done');
+      if (n < activeStep) el.classList.add('cl-step-done');
+      else if (n === activeStep) el.classList.add('cl-step-active');
+    });
+  }
+
+  function applyRequirementWorkflow(status) {
+    const hasReq = !!selectedReqId;
+    $('#reqParseBtn').disabled = !hasReq || !['uploaded', 'failed'].includes(status);
+    $('#reqConfirmBtn').disabled = !hasReq || status !== 'pending_review';
+    $('#reqGenCasesBtn').disabled = !hasReq || status !== 'parsed';
+    $('#reqCoverageBtn').disabled = !hasReq || !['parsed', 'pending_review'].includes(status);
+
+    const hints = {
+      uploaded: '文档已上传。请点击「AI 解析」（约 1–3 分钟，视文档长度而定）。',
+      parsing: '正在 AI 解析需求，请稍候…',
+      pending_review: '解析完成。请检查结构化结果后点击「确认解析」。',
+      parsed: '已确认。可点击「生成用例」（约 30–60 秒），结果将显示在下方测试用例区域。',
+      failed: '解析失败，可重新点击「AI 解析」或更换文档。',
+    };
+    $('#reqStatusHint').textContent = hasReq
+      ? (hints[status] || '请在列表中选择文档。')
+      : '请上传需求文档，并在列表中选中一条记录。';
+
+    if (!hasReq) setClStep(1);
+    else if (status === 'uploaded' || status === 'failed') setClStep(2);
+    else if (status === 'parsing') setClStep(2);
+    else if (status === 'pending_review') setClStep(3);
+    else if (status === 'parsed') setClStep(4);
+  }
+
+  async function refreshRequirementDetail(id) {
+    if (!id) {
+      applyRequirementWorkflow(null);
+      return;
+    }
+    try {
+      const r = await apiGet(`${API.requirements}/${id}`);
+      $('#reqDetailTitle').textContent = r.title || `#${id}`;
+      $('#reqDetailStatus').textContent = parseStatusLabel[r.parse_status] || r.parse_status;
+      applyRequirementWorkflow(r.parse_status);
+      return r;
+    } catch (e) {
+      toast(e.message);
+      return null;
+    }
+  }
+
+  async function loadRequirements() {
+    const list = $('#reqList');
+    try {
+      const data = await apiGet(`${API.requirements}?page_size=50`);
+      const items = data.items || [];
+      if (!items.length) {
+        list.innerHTML = '<span class="text-slate-400 text-sm py-2 px-1">暂无文档，请先上传</span>';
+        selectedReqId = null;
+        applyRequirementWorkflow(null);
+        return;
+      }
+      list.innerHTML = items.map((r) => {
+        const active = selectedReqId === r.id;
+        return `<button type="button" data-req-id="${r.id}"
+          class="req-item text-left px-3 py-2 rounded-lg border text-sm max-w-full ${active ? 'border-brand-500 bg-brand-50 ring-1 ring-brand-200' : 'border-slate-200 bg-white hover:border-slate-300'}">
+          <span class="font-medium text-slate-800 block truncate max-w-[220px]">${esc(r.title || '未命名')}</span>
+          <span class="text-[10px] text-slate-500">${esc(parseStatusLabel[r.parse_status] || r.parse_status)}</span>
+        </button>`;
+      }).join('');
+      $$('.req-item').forEach((btn) => {
+        btn.addEventListener('click', () => selectRequirement(Number(btn.dataset.reqId)));
+      });
+      if (selectedReqId) await refreshRequirementDetail(selectedReqId);
+      else if (items.length === 1) await selectRequirement(items[0].id);
+    } catch (e) {
+      list.innerHTML = `<span class="text-rose-600 text-sm">${esc(e.message)}</span>`;
+    }
+  }
+
+  async function selectRequirement(id) {
+    selectedReqId = id;
+    await loadRequirements();
+    await loadTestCases(id);
+  }
+
+  $('#reqFile').addEventListener('change', () => {
+    const has = $('#reqFile').files?.length;
+    $('#reqFileHint').classList.toggle('hidden', !has);
+  });
+
+  $('#reqUploadBtn').addEventListener('click', async () => {
+    const input = $('#reqFile');
+    if (!input.files?.length) return toast('请选择文件');
+    const btn = $('#reqUploadBtn');
+    setLoading(btn, $('#reqUploadSpinner'), true);
+    const fd = new FormData();
+    fd.append('file', input.files[0]);
+    try {
+      const res = await fetch(`${API.requirements}/upload`, { method: 'POST', body: fd });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || res.statusText);
+      selectedReqId = data.requirement_id || data.id;
+      input.value = '';
+      $('#reqFileHint').classList.add('hidden');
+      toast('上传成功，请点击「AI 解析」', 'ok');
+      await loadRequirements();
+    } catch (e) {
+      toast(e.message);
+    } finally {
+      setLoading(btn, $('#reqUploadSpinner'), false);
+    }
+  });
+  $('#reqRefreshBtn').addEventListener('click', loadRequirements);
+
+  $('#reqParseBtn').addEventListener('click', async () => {
+    if (!selectedReqId) return toast('请先选择需求文档');
+    const btn = $('#reqParseBtn');
+    btn.disabled = true;
+    $('#reqDetailSpinner').classList.remove('hidden');
+    try {
+      const res = await fetch(`${API.requirements}/${selectedReqId}/parse`, { method: 'POST' });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.detail || res.statusText);
+      }
+      toast('已开始解析', 'ok');
+      pollParseStatus();
+    } catch (e) {
+      toast(e.message);
+      btn.disabled = false;
+      $('#reqDetailSpinner').classList.add('hidden');
+    }
+  });
+
+  async function pollParseStatus() {
+    if (!selectedReqId) return;
+    let tries = 0;
+    const tick = async () => {
+      tries += 1;
+      try {
+        const s = await apiGet(`${API.requirements}/${selectedReqId}/parse-status`);
+        $('#reqDetailStatus').textContent = parseStatusLabel[s.parse_status] || s.parse_status;
+        applyRequirementWorkflow(s.parse_status);
+        if (s.parse_status === 'parsing' && tries < 90) {
+          setTimeout(tick, 2000);
+          return;
+        }
+        $('#reqDetailSpinner').classList.add('hidden');
+        $('#reqParseBtn').disabled = !['uploaded', 'failed'].includes(s.parse_status);
+        if (s.parse_status === 'pending_review') toast('解析完成，请确认', 'ok');
+        if (s.parse_status === 'failed') toast(s.parse_error || '解析失败');
+      } catch (e) {
+        $('#reqDetailSpinner').classList.add('hidden');
+        toast(e.message);
+      }
+    };
+    tick();
+  }
+
+  $('#reqConfirmBtn').addEventListener('click', async () => {
+    if (!selectedReqId) return toast('请先选择需求文档');
+    const btn = $('#reqConfirmBtn');
+    btn.disabled = true;
+    try {
+      const res = await fetch(`${API.requirements}/${selectedReqId}/confirm`, { method: 'POST' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || res.statusText);
+      toast('已确认，可生成用例', 'ok');
+      await refreshRequirementDetail(selectedReqId);
+    } catch (e) {
+      toast(e.message);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  $('#reqGenCasesBtn').addEventListener('click', async () => {
+    if (!selectedReqId) return toast('请先选择需求文档');
+    const btn = $('#reqGenCasesBtn');
+    const prev = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = '生成中，请稍候…';
+    $('#reqStatusHint').textContent = '正在调用 AI 批量生成用例（约 30–60 秒），请勿关闭页面…';
+    try {
+      const res = await fetch(`${API.requirements}/${selectedReqId}/generate-cases`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ max_cases: 12 }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail));
+      toast(`已生成 ${data.created_count || 0} 条用例`, 'ok');
+      await loadTestCases(selectedReqId);
+      setClStep(5);
+      document.getElementById('panel-case-library').scrollIntoView({ behavior: 'smooth', block: 'end' });
+    } catch (e) {
+      toast(e.message);
+    } finally {
+      btn.textContent = prev;
+      await refreshRequirementDetail(selectedReqId);
+    }
+  });
+
+  $('#reqCoverageBtn').addEventListener('click', async () => {
+    if (!selectedReqId) return toast('请先选择需求文档');
+    try {
+      const data = await apiGet(`${API.requirements}/${selectedReqId}/coverage`);
+      const out = $('#reqCoverageOut');
+      out.classList.remove('hidden');
+      out.textContent = `功能覆盖 ${data.feature_covered}/${data.feature_total}，用例 ${data.case_total} 条，未覆盖 ${(data.uncovered_features || []).length} 项`;
+    } catch (e) {
+      toast(e.message);
+    }
+  });
+
+  async function loadTestCases(requirementId) {
+    const list = $('#tcList');
+    const q = requirementId != null ? `?requirement_id=${requirementId}&page_size=100` : '?page_size=100';
+    try {
+      const data = await apiGet(`${API.testCases}${q}`);
+      const items = data.items || [];
+      $('#tcCountBadge').textContent = `${items.length} 条用例`;
+      if (!items.length) {
+        list.innerHTML = '<p class="text-slate-400 text-center py-8 text-xs">暂无数据<br>请先在上方「生成用例」</p>';
+        $('#tcDetail').classList.add('hidden');
+        $('#tcDetailEmpty').classList.remove('hidden');
+        selectedCaseId = null;
+        return;
+      }
+      list.innerHTML = items.map((c) => {
+        const active = selectedCaseId === c.id;
+        return `<button type="button" data-case-id="${c.id}"
+          class="tc-item w-full text-left px-2.5 py-2 rounded-lg border ${active ? 'border-brand-500 bg-brand-50' : 'border-slate-100 hover:bg-slate-50'}">
+          <span class="font-medium text-slate-800 line-clamp-2 leading-snug">${esc(c.title)}</span>
+          <span class="text-[10px] text-slate-500">${esc(c.test_type)} · ${esc(c.priority)}</span>
+        </button>`;
+      }).join('');
+      $$('.tc-item').forEach((btn) => {
+        btn.addEventListener('click', () => selectTestCase(Number(btn.dataset.caseId)));
+      });
+      if (selectedCaseId && items.some((c) => c.id === selectedCaseId)) {
+        await selectTestCase(selectedCaseId);
+      }
+    } catch (e) {
+      list.innerHTML = `<p class="text-rose-600 text-center py-4 text-xs">${esc(e.message)}</p>`;
+    }
+  }
+
+  async function selectTestCase(id) {
+    selectedCaseId = id;
+    try {
+      const c = await apiGet(`${API.testCases}/${id}`);
+      $('#tcDetailEmpty').classList.add('hidden');
+      $('#tcDetail').classList.remove('hidden');
+      $('#tcDetailTitle').textContent = c.title;
+      $('#tcDetailMeta').textContent = `${c.test_type} · ${c.priority} · ${c.status}`;
+      $('#tcDetailNl').textContent = c.nl_description || c.description || '—';
+      if (c.last_generated_code) {
+        $('#tcCodeWrap').classList.remove('hidden');
+        $('#tcCode').textContent = c.last_generated_code;
+      } else {
+        $('#tcCodeWrap').classList.add('hidden');
+      }
+      $('#tcLogWrap').classList.add('hidden');
+      $('#tcBugBtn').classList.add('hidden');
+      setStatus($('#tcExecStatus'), '未执行');
+      $$('.tc-item').forEach((btn) => {
+        const active = Number(btn.dataset.caseId) === id;
+        btn.classList.toggle('border-brand-500', active);
+        btn.classList.toggle('bg-brand-50', active);
+      });
+    } catch (e) {
+      toast(e.message);
+    }
+  }
+
+  $('#tcRefreshBtn').addEventListener('click', () => loadTestCases(selectedReqId));
+
+  $('#tcGenScriptBtn').addEventListener('click', async () => {
+    if (!selectedCaseId) return toast('请先选择用例');
+    const btn = $('#tcGenScriptBtn');
+    setLoading(btn, null, true);
+    try {
+      const data = await apiPost(`${API.testCases}/${selectedCaseId}/generate-script`, {});
+      $('#tcCodeWrap').classList.remove('hidden');
+      $('#tcCode').textContent = stripMarkdownCode(data.code || '');
+      toast('脚本已生成', 'ok');
+    } catch (e) {
+      toast(e.message);
+    } finally {
+      setLoading(btn, null, false);
+    }
+  });
+
+  $('#tcExecuteBtn').addEventListener('click', async () => {
+    if (!selectedCaseId) return toast('请先选择用例');
+    const btn = $('#tcExecuteBtn');
+    setLoading(btn, null, true);
+    $('#tcLogWrap').classList.remove('hidden');
+    $('#tcLog').textContent = '执行中…';
+    try {
+      const data = await apiPost(`${API.testCases}/${selectedCaseId}/execute`, {});
+      setStatus($('#tcExecStatus'), data.status);
+      $('#tcLog').textContent = data.log || '(无输出)';
+      lastCaseExec = { log: data.log || '', status: data.status };
+      $('#tcBugBtn').classList.toggle('hidden', data.status === 'passed');
+      toast(data.status === 'passed' ? '通过' : '未通过', data.status === 'passed' ? 'ok' : 'error');
+    } catch (e) {
+      setStatus($('#tcExecStatus'), 'error');
+      $('#tcLog').textContent = e.message;
+      toast(e.message);
+    } finally {
+      setLoading(btn, null, false);
+    }
+  });
+
+  $('#tcReviewBtn').addEventListener('click', async () => {
+    if (!selectedCaseId) return toast('请先选择用例');
+    try {
+      const data = await apiPost(`${API.testCases}/${selectedCaseId}/review`, {});
+      toast(`评审 ${data.score}/10 分`, 'ok');
+    } catch (e) {
+      toast(e.message);
+    }
+  });
+
+  $('#tcBugBtn').addEventListener('click', async () => {
+    if (!lastCaseExec.log) return toast('无失败日志');
+    try {
+      const analyzed = await apiPost(`${API.bugs}/analyze`, { failure_log: lastCaseExec.log });
+      await apiPost(API.bugs, {
+        title: analyzed.title,
+        description: analyzed.description,
+        severity: 'medium',
+        related_test_type: 'case',
+        related_test_id: selectedCaseId,
+      });
+      toast('Bug 已创建', 'ok');
+    } catch (e) {
+      toast(e.message);
+    }
+  });
+  </script>
+</body>
+</html>
